@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Scansiona - Libri di Casa</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #fdf6e3;
+      color: #24312c;
+      padding: 1rem;
+    }
+    h1 { color: #1f6f5c; font-size: 1.2rem; }
+    #area-scanner {
+      width: 100%;
+      min-height: 260px;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .messaggio { font-size: 0.95rem; margin-top: 0.8rem; }
+    .errore { color: #b3261e; }
+    .ok { color: #1f6f5c; }
+    a.annulla {
+      display: inline-block;
+      margin-top: 1rem;
+      color: #1f6f5c;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <h1>📷 Inquadra il codice a barre del libro</h1>
+  <div id="area-scanner"></div>
+  <p class="messaggio" id="messaggio"></p>
+  <a class="annulla" id="link-annulla" href="#">Annulla e torna indietro</a>
+
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    // ↓↓↓ Incolla qui l'indirizzo della tua app Google Sheets (quello che finisce con /exec) ↓↓↓
+    var URL_APP_SHEETS = 'https://script.google.com/macros/s/AKfycbwXOtSUlxVI9Dx24YNFxW9yeB6inyRnwXjB9s1x0wJ0UPNywKSVCO43ZxbrORwyNP0/exec';
+
+    var msg = document.getElementById('messaggio');
+    var gestito = false;
+    var linkAnnulla = document.getElementById('link-annulla');
+    linkAnnulla.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      window.location.href = URL_APP_SHEETS;
+    });
+
+    if (!URL_APP_SHEETS || URL_APP_SHEETS.indexOf('INCOLLA_QUI') !== -1) {
+      msg.textContent = 'Questa pagina non è ancora configurata: manca il link alla tua app Google Sheets (vedi README).';
+      msg.className = 'messaggio errore';
+    } else {
+      var scanner = new Html5Qrcode('area-scanner', {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+        ],
+      });
+
+      scanner
+        .start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 260, height: 160 } },
+          function (testoLetto) {
+            if (gestito) return;
+            gestito = true;
+            scanner.stop().then(function () { scanner.clear(); }).catch(function () {});
+            var isbn = testoLetto.replace(/[^0-9Xx]/g, '');
+            msg.textContent = 'Codice letto: ' + isbn + ' — apro la scheda del libro...';
+            msg.className = 'messaggio ok';
+            window.location.href = URL_APP_SHEETS + '?isbn=' + encodeURIComponent(isbn);
+          },
+          function () {}
+        )
+        .catch(function (err) {
+          msg.textContent =
+            'Impossibile accedere alla fotocamera (' + (err && err.message ? err.message : err) + ').';
+          msg.className = 'messaggio errore';
+        });
+    }
+  </script>
+</body>
+</html>
